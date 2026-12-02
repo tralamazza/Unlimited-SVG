@@ -165,6 +165,13 @@ Path("output.svg").write_text(svg, encoding="utf-8")
 CUDA_VISIBLE_DEVICES=0 .venv-svg-hf/bin/python infer_hf.py /path/to/image.png
 ```
 
+On Apple Silicon (MPS) or CPU, `infer_hf.py` selects the device automatically;
+set `SVG_DEVICE=cpu` to force the CPU path on a Mac that also has MPS:
+
+```bash
+.venv-svg-hf/bin/python infer_hf.py /path/to/image.png
+```
+
 The first run downloads the model weights from Hugging Face and stores them in
 the local Hugging Face cache. Subsequent runs reuse the cached files.
 
@@ -273,6 +280,39 @@ Run inference in a second terminal once the server is ready.
 ```bash
 .venv-svg-vllm/bin/python infer_vllm.py /path/to/image.png
 ```
+
+### Strix Halo NPU (Linux, XDNA2)
+
+`infer_npu.py` keeps the same 2048 × 2048 contract but runs every
+autoregressive projection on the NPU: Q/K/V, the output projection, the dense
+FFN, the routed and shared experts, and the vocabulary head. The vision tower,
+the batched prefill, attention, RoPE and the router stay on the CPU. No iGPU is
+used and there is no CPU decode fallback: a missing runtime, pack or build is an
+error.
+
+Requirements: Linux x86-64 with the `amdxdna` driver bound to the NPU,
+`libhrx.so` from the [FastFlow SDK](https://github.com/ROCm/FastFlow-SDK)
+available in a directory, `xclbinutil` (shipped by XRT) on `PATH` or in
+`AIE_XCLBINUTIL` for the one-time compile, and a `/dev/accel/accel*` node the
+user can open. The Python environment needs the CPU wheels plus `mlir_aie`,
+`llvm-aie` and [IRON](https://github.com/amd/IRON); `svg_npu/NOTICE` records the
+pinned revisions the device program derives from.
+
+Prepare the build and the packed weights once — inference never compiles or
+packs on its own, and neither step is committed to the repository:
+
+```bash
+export LIBHRX_DIR=/path/to/libhrx     # the directory holding libhrx.so
+export NPU_RUNTIME=hrx
+python -m svg_npu.gemv --cache-dir ~/.cache/unlimited-svg    # compile
+python -m svg_npu.pack --cache-dir ~/.cache/unlimited-svg    # pack the weights
+python infer_npu.py /path/to/image.png --stats
+```
+
+Outputs are `output-npu.txt` and `output-npu.svg`; `--stats` adds
+`output-npu.metrics.json`. An incomplete SVG leaves the raw text in place and
+exits nonzero. `--max-new-tokens` defaults to and is capped at 30000, and the
+prefix plus the cap must fit the model's 32768 positions.
 
 ## Citation
 

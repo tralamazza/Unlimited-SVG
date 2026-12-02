@@ -1,0 +1,33 @@
+Unlimited-SVG XDNA2 inference path
+==================================
+
+svg_npu/ derives from two upstream projects. The q4nx weight format, the block
+order, the tile kernels, the two-stage GEMV design and its host-side dispatch
+pattern come from:
+
+  npu-wrench (https://github.com/boxwrench/npu-wrench)
+  revision e7bf432d9bdab8f84ad76063bc309fd83f69a0e0
+    npuwrench/layout.py        -> svg_npu/layout.py
+    npuwrench/encoder.py       -> svg_npu/encoder.py
+    npuwrench/design.py        -> svg_npu/design.py
+    npuwrench/op.py            -> svg_npu/op.py
+    npuwrench/kernel.py        -> svg_npu/kernel.py
+    npuwrench/q4nx_gemv.cc     -> svg_npu/q4nx_gemv.cc (unchanged)
+
+  Copyright (C) 2026 boxwrench. Licensed under the Apache License, Version 2.0;
+  svg_npu/q4nx_gemv.cc carries Apache-2.0 WITH LLVM-exception.
+
+The q4nx format and the GEMV tile code originate in AMD's IRON
+(https://github.com/amd/IRON) at revision
+f280ccf787b2e0e5f8d842118345db78d7047649, files iron/operators/flm/q4nx.py,
+iron/operators/flm/lm_head/reference.py and iron/operators/flm/dequant/. The
+device program itself is built with mlir-aie (Apache-2.0 WITH
+LLVM-exception) and runs on libhrx from the FastFlow SDK.
+
+  Copyright (C) 2026 Advanced Micro Devices, Inc. Licensed under the Apache
+  License, Version 2.0.
+
+The changes here are Unlimited-SVG's geometry (K=1280 for stage A, K=1024 for
+the SwiGLU stage D, N=4096/1536/2048/1536), its 66-entry FFN packing, the
+weight/activation zero-padding rules, the resident-chain dispatch layout used by
+the decoder, and the CPU oracle in svg_npu/model.py.
