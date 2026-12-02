@@ -314,6 +314,17 @@ Outputs are `output-npu.txt` and `output-npu.svg`; `--stats` adds
 exits nonzero. `--max-new-tokens` defaults to and is capped at 30000, and the
 prefix plus the cap must fit the model's 32768 positions.
 
+#### Measured performance and quality
+
+![Strix Halo XDNA2: median decode latency by starting context and raster error on two SVG fixtures](assets/npu-performance-quality.svg)
+
+Both panels are recorded qualification measurements; lower is better in each.
+
+- On Linux/Strix Halo, the timing arms use the same NPU q4nx projections and replay the same four decode steps per trial, changing only CPU attention. Long contexts reuse repeated prefix K/V, and timings exclude model loading, vision and prefill. The paired attention crossover is a separate test from `phase_bench`; [`tests/qualify_npu.py::_seed_past`](tests/qualify_npu.py) is the staged K/V construction both arms share.
+- The native-kernel runs used the explicitly built [`svg_npu/cpu_attention.py`](svg_npu/cpu_attention.py) and [`svg_npu/vision_attention.py`](svg_npu/vision_attention.py) artifacts. [`tests/qualify_npu.py`](tests/qualify_npu.py) scores each complete SVG greedily: it is composited on white, rendered to 256 × 256 RGB and compared with the same white-padded source, and the mean absolute channel error is divided by 255 and reported as a percentage of the channel range. Quality is raster similarity on the two synthetic fixtures `Blocks` and `Label`, not agreement with the BF16 SVG and not an overall quality ranking.
+
+In a separate resident run on Blocks, the first 141-token request took 6.61 s and the cached repeat took 2.92 s, excluding model load; the two greedy SVGs were byte-identical.
+
 ## Citation
 
 ```bibtex
